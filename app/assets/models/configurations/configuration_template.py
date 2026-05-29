@@ -6,14 +6,22 @@ from app.administration.models.auditable_mixin import AuditFieldsMixin
 class ConfigurationTemplate(AuditFieldsMixin):
     """Standard build specification for an AssetModel."""
 
-    name = models.CharField(max_length=200)
+    name        = models.CharField(max_length=200)
     description = models.TextField(null=True, blank=True)
-    model = models.ForeignKey(
+    model       = models.ForeignKey(
         "assets.AssetModel",
         on_delete=models.PROTECT,
         related_name="configuration_templates",
     )
     is_active = models.BooleanField(default=True)
+
+    activity_thread = models.ForeignKey(
+        "events.ActivityThread",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="configurationtemplate_set",
+    )
 
     class Meta:
         db_table = "configuration_template"

@@ -6,11 +6,19 @@ from app.administration.models.auditable_mixin import AuditFieldsMixin
 class DefinedModification(AuditFieldsMixin):
     """Reusable catalog entry for a standardized modification."""
 
-    name = models.CharField(max_length=200)
-    code = models.CharField(max_length=50, unique=True)
+    name        = models.CharField(max_length=200)
+    code        = models.CharField(max_length=50, unique=True)
     description = models.TextField(null=True, blank=True)
-    category = models.CharField(max_length=100, null=True, blank=True)
-    is_active = models.BooleanField(default=True)
+    category    = models.CharField(max_length=100, null=True, blank=True)
+    is_active   = models.BooleanField(default=True)
+
+    activity_thread = models.ForeignKey(
+        "events.ActivityThread",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="definedmodification_set",
+    )
 
     class Meta:
         db_table = "defined_modification"

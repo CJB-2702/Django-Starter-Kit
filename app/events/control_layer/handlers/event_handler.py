@@ -1,4 +1,4 @@
-"""EventHandler — all create/edit writes for Event rows."""
+"""EventHandler — create/edit writes for Event rows."""
 
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from app.events.models import (
+    Comment,
     Event,
-    EventComment,
     EventPriority,
     EventStatus,
     EventType,
     PRIORITY_CLEARING_STATUSES,
 )
+from app.events.models.activity_thread import ActivityThreadType
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
@@ -24,15 +25,15 @@ if TYPE_CHECKING:
 
 @dataclass
 class EventResult:
-    ok: bool
-    event: Event | None = None
+    ok:     bool
+    event:  "Event | None" = None
     errors: list[str] = field(default_factory=list)
 
 
 class EventHandler:
-    """Handles all state-changing operations on Event rows."""
+    """Handles state-changing operations on Event rows."""
 
-    CONTENT_FIELDS = ("title", "description", "event_type", "status", "priority", "event_start", "event_end")
+    CONTENT_FIELDS        = ("title", "description", "event_type", "status", "priority", "event_start", "event_end")
     MACHINE_COMMENT_FIELDS = {"status", "event_start", "event_end"}
 
     def __init__(self, actor: "AbstractUser") -> None:
@@ -45,6 +46,11 @@ class EventHandler:
 
         with transaction.atomic():
             event = Event.objects.create(
+                # ActivityThread parent fields (Django MTI inserts both rows atomically)
+                thread_type=ActivityThreadType.EVENT,
+                allow_comments=True,
+                allow_direct_attachments=True,
+                # Event fields
                 domain_id=post_data.get("domain_id"),
                 title=post_data.get("title", "").strip(),
                 description=post_data.get("description", "").strip(),
@@ -58,13 +64,13 @@ class EventHandler:
             )
         return EventResult(ok=True, event=event)
 
-    def edit(self, event: Event, post_data) -> EventResult:
+    def edit(self, event: "Event", post_data) -> EventResult:
         errors = self._validate_edit(event, post_data)
         if errors:
             return EventResult(ok=False, event=event, errors=errors)
 
         new_values = self._extract_fields(post_data)
-        changes = self._diff(event, new_values)
+        changes    = self._diff(event, new_values)
 
         if not changes:
             return EventResult(ok=True, event=event)
@@ -95,37 +101,37 @@ class EventHandler:
             errors.append("Invalid event type.")
         return errors
 
-    def _validate_edit(self, event: Event, post_data) -> list[str]:
+    def _validate_edit(self, event: "Event", post_data) -> list[str]:
         errors: list[str] = []
         if "title" in post_data and not post_data["title"].strip():
             errors.append("Title cannot be blank.")
         start = post_data.get("event_start")
-        end = post_data.get("event_end")
+        end   = post_data.get("event_end")
         if start and end and end < start:
             errors.append("Event end must be on or after event start.")
         return errors
 
     def _extract_fields(self, post_data) -> dict:
         return {
-            "title": post_data.get("title", "").strip(),
+            "title":       post_data.get("title", "").strip(),
             "description": post_data.get("description", "").strip(),
-            "event_type": post_data.get("event_type", ""),
-            "status": post_data.get("status", ""),
-            "priority": post_data.get("priority") or None,
+            "event_type":  post_data.get("event_type", ""),
+            "status":      post_data.get("status", ""),
+            "priority":    post_data.get("priority") or None,
             "event_start": post_data.get("event_start") or None,
-            "event_end": post_data.get("event_end") or None,
+            "event_end":   post_data.get("event_end") or None,
         }
 
-    def _diff(self, event: Event, new_values: dict) -> list[dict]:
+    def _diff(self, event: "Event", new_values: dict) -> list[dict]:
         changes = []
         field_map = {
-            "title": event.title,
+            "title":       event.title,
             "description": event.description,
-            "event_type": event.event_type,
-            "status": event.status,
-            "priority": event.priority,
+            "event_type":  event.event_type,
+            "status":      event.status,
+            "priority":    event.priority,
             "event_start": str(event.event_start) if event.event_start else None,
-            "event_end": str(event.event_end) if event.event_end else None,
+            "event_end":   str(event.event_end)   if event.event_end   else None,
         }
         for fname, old_val in field_map.items():
             new_val = new_values.get(fname)
@@ -135,16 +141,16 @@ class EventHandler:
                 changes.append({"field": fname, "from": old_val, "to": new_val})
         return changes
 
-    def _apply_shadow_comment(self, event: Event, changes: list[dict]) -> None:
+    def _apply_shadow_comment(self, event: "Event", changes: list[dict]) -> None:
         """Full field diff — soft-deleted at creation, invisible in the timeline."""
         payload = json.dumps({
             "changed_by": self.actor.username,
             "changed_at": timezone.now().isoformat(),
-            "changes": changes,
+            "changes":    changes,
         })
         now = timezone.now()
-        EventComment.objects.create(
-            event=event,
+        Comment.objects.create(
+            activity_thread_id=event.pk,
             content=payload,
             is_human_made=False,
             deleted_at=now,
@@ -152,16 +158,16 @@ class EventHandler:
             updated_by=self.actor,
         )
 
-    def _apply_machine_comment(self, event: Event, changes: list[dict]) -> None:
+    def _apply_machine_comment(self, event: "Event", changes: list[dict]) -> None:
         """Visible machine comment for notable state transitions (status, times)."""
         notable = [c for c in changes if c["field"] in self.MACHINE_COMMENT_FIELDS]
-        parts = []
-        for c in notable:
-            parts.append(f"{c['field'].replace('_', ' ').title()} changed from '{c['from']}' to '{c['to']}'")
-        message = "; ".join(parts)
-        EventComment.objects.create(
-            event=event,
-            content=message,
+        parts   = [
+            f"{c['field'].replace('_', ' ').title()} changed from '{c['from']}' to '{c['to']}'"
+            for c in notable
+        ]
+        Comment.objects.create(
+            activity_thread_id=event.pk,
+            content="; ".join(parts),
             is_human_made=False,
             deleted_at=None,
             revision=1,
@@ -169,7 +175,7 @@ class EventHandler:
             updated_by=self.actor,
         )
 
-    def _apply_field_updates(self, event: Event, new_values: dict) -> None:
+    def _apply_field_updates(self, event: "Event", new_values: dict) -> None:
         for fname, val in new_values.items():
             setattr(event, fname, val)
 

@@ -16,7 +16,6 @@ from app.assets.models.configurations import (
 from app.assets.models.core import (
     Asset,
     AssetClass,
-    AssetImage,
     AssetModel,
     Manufacturer,
     MeterHistory,
@@ -50,7 +49,6 @@ __all__ = [
     "AssetDetailTemplateByAssetClass",
     "AssetDetailTemplateByModelType",
     "AssetDetailVirtual",
-    "AssetImage",
     "AssetModel",
     "AssetParentHistory",
     "CapabilityDefinition",

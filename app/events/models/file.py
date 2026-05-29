@@ -1,4 +1,4 @@
-"""EventFile — uploaded file record. UUID7 PK, Django FileField storage."""
+"""File — uploaded file record. UUID7 PK, Django FileField storage."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ ALLOWED_EXTENSIONS: dict[str, set[str]] = {
     "archives": {".zip", ".rar", ".7z", ".tar", ".gz"},
     "data": {".csv", ".json", ".xml", ".sql", ".html", ".txt", ".log", ".data"},
     "code": {".cpp", ".py", ".java", ".js", ".css", ".php"},
-    # implement later: audio, video
 }
 
 TEXT_PREVIEW_EXTENSIONS: set[str] = {".md", ".json", ".yaml", ".yml", ".py"}
@@ -51,10 +50,10 @@ def _all_allowed_extensions() -> set[str]:
     return result
 
 
-class EventFile(AuditFieldsMixin, SoftDeleteMixin):
+class File(AuditFieldsMixin, SoftDeleteMixin):
     """
-    Uploaded file attached to the events domain.
-    UUID7 primary key — used directly as the URL identifier.
+    Uploaded file. UUID7 primary key — used directly as the URL identifier.
+    Visibility is established only through Attachment rows (no FK back to thread).
     is_technical_library: placeholder column — no logic implemented yet.
     """
 
@@ -73,7 +72,7 @@ class EventFile(AuditFieldsMixin, SoftDeleteMixin):
     objects = models.Manager()
 
     class Meta:
-        db_table = "event_file"
+        db_table = "file"
         ordering = ["-created_at"]
 
     def _soft_delete(self, actor=None) -> None:

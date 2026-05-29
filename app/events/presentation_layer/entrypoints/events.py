@@ -33,9 +33,9 @@ def _check_domain_access(request, event: Event) -> bool:
 
 @require_http_methods(["GET"])
 def event_index(request: HttpRequest) -> HttpResponse:
-    q = request.GET.get("q", "").strip()
+    q             = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "").strip()
-    type_filter = request.GET.get("event_type", "").strip()
+    type_filter   = request.GET.get("event_type", "").strip()
 
     qs = list_events_for_user(request.user)
     if q:
@@ -49,11 +49,11 @@ def event_index(request: HttpRequest) -> HttpResponse:
 
     return render(request, "events/ev_list.html", {
         "events_with_hash": events_with_hash,
-        "q": q,
-        "status_filter": status_filter,
-        "type_filter": type_filter,
-        "status_choices": EventStatus.choices,
-        "type_choices": EventType.choices,
+        "q":                q,
+        "status_filter":    status_filter,
+        "type_filter":      type_filter,
+        "status_choices":   EventStatus.choices,
+        "type_choices":     EventType.choices,
     })
 
 
@@ -66,24 +66,23 @@ def event_create(request: HttpRequest) -> HttpResponse:
     ).select_related("domain").order_by("domain__name")
 
     if request.method == "POST":
-        handler = EventHandler(request.user)
-        result = handler.create(request.POST)
+        result = EventHandler(request.user).create(request.POST)
         if result.ok:
             messages.success(request, f"Event '{result.event.title}' created.")
             return redirect(reverse("event_detail", kwargs={"hash": encode_id(result.event.pk)}))
         return render(request, "events/ev_create.html", {
-            "errors": result.errors,
-            "form_data": request.POST,
-            "user_domains": user_domains,
-            "status_choices": EventStatus.choices,
-            "type_choices": EventType.choices,
+            "errors":           result.errors,
+            "form_data":        request.POST,
+            "user_domains":     user_domains,
+            "status_choices":   EventStatus.choices,
+            "type_choices":     EventType.choices,
             "priority_choices": EventPriority.choices,
         })
 
     return render(request, "events/ev_create.html", {
-        "user_domains": user_domains,
-        "status_choices": EventStatus.choices,
-        "type_choices": EventType.choices,
+        "user_domains":     user_domains,
+        "status_choices":   EventStatus.choices,
+        "type_choices":     EventType.choices,
         "priority_choices": EventPriority.choices,
     })
 
@@ -94,8 +93,9 @@ def event_detail(request: HttpRequest, hash: str) -> HttpResponse:
     if not _check_domain_access(request, event):
         return HttpResponseForbidden("You do not have access to this event.")
 
-    ctx = EventContext(event.pk, request.user)
-    comments_context = build_comments_context(ctx.struct)
+    ctx    = EventContext(event.pk, request.user)
+    struct = ctx.load()
+    comments_context = build_comments_context(struct)
 
     can_edit = (
         event.created_by == request.user
@@ -110,11 +110,11 @@ def event_detail(request: HttpRequest, hash: str) -> HttpResponse:
     )
 
     return render(request, "events/ev_detail.html", {
-        "event": event,
-        "event_hash": hash,
+        "event":            event,
+        "event_hash":       hash,
         "comments_context": comments_context,
-        "can_edit": can_edit,
-        "can_delete": can_delete,
+        "can_edit":         can_edit,
+        "can_delete":       can_delete,
     })
 
 
@@ -135,19 +135,19 @@ def event_edit(request: HttpRequest, hash: str) -> HttpResponse:
             messages.success(request, "Event updated.")
             return redirect(reverse("event_detail", kwargs={"hash": hash}))
         return render(request, "events/ev_edit.html", {
-            "event": event,
-            "event_hash": hash,
-            "errors": result.errors,
-            "status_choices": EventStatus.choices,
-            "type_choices": EventType.choices,
+            "event":            event,
+            "event_hash":       hash,
+            "errors":           result.errors,
+            "status_choices":   EventStatus.choices,
+            "type_choices":     EventType.choices,
             "priority_choices": EventPriority.choices,
         })
 
     return render(request, "events/ev_edit.html", {
-        "event": event,
-        "event_hash": hash,
-        "status_choices": EventStatus.choices,
-        "type_choices": EventType.choices,
+        "event":            event,
+        "event_hash":       hash,
+        "status_choices":   EventStatus.choices,
+        "type_choices":     EventType.choices,
         "priority_choices": EventPriority.choices,
     })
 

@@ -1,4 +1,4 @@
-"""CommentAttachment — links an EventComment to an EventFile."""
+"""Attachment — links a File to an ActivityThread (and optionally a Comment)."""
 
 from __future__ import annotations
 
@@ -11,43 +11,53 @@ from app.events.utils import generate_uuid7
 
 
 class AttachmentType(models.TextChoices):
-    IMAGE = "image", "Image"
+    IMAGE    = "image",    "Image"
     DOCUMENT = "document", "Document"
-    VIDEO = "video", "Video"
+    VIDEO    = "video",    "Video"
 
 
-class CommentAttachmentQuerySet(models.QuerySet):
-    def active(self) -> CommentAttachmentQuerySet:
+class AttachmentQuerySet(models.QuerySet):
+    def active(self) -> AttachmentQuerySet:
         return self.filter(deleted_at__isnull=True)
 
 
-class CommentAttachmentManager(models.Manager):
-    def get_queryset(self) -> CommentAttachmentQuerySet:
-        return CommentAttachmentQuerySet(self.model, using=self._db)
+class AttachmentManager(models.Manager):
+    def get_queryset(self) -> AttachmentQuerySet:
+        return AttachmentQuerySet(self.model, using=self._db)
 
-    def active(self) -> CommentAttachmentQuerySet:
+    def active(self) -> AttachmentQuerySet:
         return self.get_queryset().active()
 
 
-class CommentAttachment(AuditFieldsMixin, SoftDeleteMixin):
+class Attachment(AuditFieldsMixin, SoftDeleteMixin):
     """
-    Join record linking a comment to a file. Part of the audit trail —
-    old revision rows are soft-deleted rather than hard-deleted.
+    Links a File to an ActivityThread. The comment FK is optional:
+    - comment set  → attachment appears nested under that comment in the timeline.
+    - comment NULL → attachment appears as a thread-level (unlinked) file.
 
-    FK constraints:
-      comment → CASCADE  (hard-deletes if comment is hard-deleted; never fires in normal operation)
-      file    → PROTECT  (preserves referential integrity in the historical record)
+    When a comment is soft-deleted, comment_id is SET_NULL (demotes to thread-level).
+    The File is never deleted via this cascade — it remains in the audit trail.
+
+    Service invariant: if comment is supplied, comment.activity_thread_id must equal
+    thread_id before any insert. The service layer (ActivityThreadContext) enforces this.
     """
 
     id = models.UUIDField(primary_key=True, default=generate_uuid7, editable=False)
 
-    comment = models.ForeignKey(
-        "events.EventComment",
+    thread = models.ForeignKey(
+        "events.ActivityThread",
         on_delete=models.CASCADE,
         related_name="attachments",
     )
+    comment = models.ForeignKey(
+        "events.Comment",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attachments",
+    )
     file = models.ForeignKey(
-        "events.EventFile",
+        "events.File",
         on_delete=models.PROTECT,
         related_name="attachment_links",
     )
@@ -57,13 +67,13 @@ class CommentAttachment(AuditFieldsMixin, SoftDeleteMixin):
         choices=AttachmentType.choices,
         default=AttachmentType.DOCUMENT,
     )
-    caption = models.CharField(max_length=255, blank=True)
+    caption      = models.CharField(max_length=255, blank=True)
     display_order = models.PositiveIntegerField(default=0)
 
-    objects = CommentAttachmentManager()
+    objects = AttachmentManager()
 
     class Meta:
-        db_table = "event_comment_attachment"
+        db_table = "attachment"
         ordering = ["display_order", "created_at"]
 
     def _soft_delete(self, actor=None) -> None:
@@ -75,4 +85,4 @@ class CommentAttachment(AuditFieldsMixin, SoftDeleteMixin):
         self.save(update_fields=update_fields)
 
     def __str__(self) -> str:
-        return f"Attachment {self.id} → Comment {self.comment_id}"
+        return f"Attachment {self.id} → Thread {self.thread_id}"

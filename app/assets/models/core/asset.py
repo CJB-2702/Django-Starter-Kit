@@ -6,11 +6,11 @@ from app.administration.models.auditable_mixin import AuditFieldsMixin
 class Asset(AuditFieldsMixin):
     """A physical (or virtual) tracked entity."""
 
-    name = models.CharField(max_length=100)
+    name          = models.CharField(max_length=100)
     serial_number = models.CharField(max_length=100, unique=True)
-    status = models.CharField(max_length=50, default="Active")
+    status        = models.CharField(max_length=50, default="Active")
     capability_status = models.CharField(max_length=20, null=True, blank=True)
-    is_active = models.BooleanField(default=True)
+    is_active     = models.BooleanField(default=True)
 
     domain = models.ForeignKey(
         "administration.Domain",
@@ -25,7 +25,6 @@ class Asset(AuditFieldsMixin):
 
     # DELIBERATE ANTI-PATTERN: denormalized from AssetModel.asset_class.
     # Propagated by ModelAssetClassPropagationHandler when AssetModel.asset_class changes.
-    # Integrity-critical enough to keep on Asset directly per old design.
     asset_class = models.ForeignKey(
         "assets.AssetClass",
         on_delete=models.PROTECT,
@@ -53,8 +52,26 @@ class Asset(AuditFieldsMixin):
     meter3 = models.FloatField(null=True, blank=True)
     meter4 = models.FloatField(null=True, blank=True)
 
-    tags = models.JSONField(null=True, blank=True)
+    tags              = models.JSONField(null=True, blank=True)
     detail_rows_created = models.JSONField(null=True, blank=True)
+
+    # Activity threads — created eagerly on asset creation (inside transaction).
+    # photo_gallery: allow_comments=False, allow_direct_attachments=True
+    # documentation: allow_comments=True,  allow_direct_attachments=True
+    photo_gallery = models.OneToOneField(
+        "events.ActivityThread",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="photo_gallery_asset",
+    )
+    documentation = models.OneToOneField(
+        "events.ActivityThread",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="documentation_asset",
+    )
 
     class Meta:
         db_table = "asset"

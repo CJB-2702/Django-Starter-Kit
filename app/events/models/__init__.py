@@ -1,5 +1,6 @@
-from app.events.models.attachment import AttachmentType, CommentAttachment
-from app.events.models.comment import EventComment
+from app.events.models.activity_thread import ActivityThread, ActivityThreadType
+from app.events.models.attachment import Attachment, AttachmentType
+from app.events.models.comment import Comment
 from app.events.models.details import (
     AdministrationDetail,
     AssetManagementDetail,
@@ -16,21 +17,22 @@ from app.events.models.event import (
     EventType,
     PRIORITY_CLEARING_STATUSES,
 )
-from app.events.models.file import ALLOWED_EXTENSIONS, EventFile, MAX_FILE_SIZE_BYTES
+from app.events.models.file import ALLOWED_EXTENSIONS, File, MAX_FILE_SIZE_BYTES
 
 __all__ = [
+    "ActivityThread",
+    "ActivityThreadType",
     "AdministrationDetail",
-    "AllowedExtensions",
-    "AssetManagementDetail",
+    "Attachment",
     "AttachmentType",
-    "CommentAttachment",
+    "AssetManagementDetail",
+    "Comment",
     "DispatchingDetail",
     "Event",
-    "EventComment",
-    "EventFile",
     "EventPriority",
     "EventStatus",
     "EventType",
+    "File",
     "GenericDetail",
     "InventoryDetail",
     "MaintenanceDetail",

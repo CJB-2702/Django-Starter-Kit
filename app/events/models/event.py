@@ -1,32 +1,32 @@
-"""Event base model — all common fields live here."""
+"""Event — inherits ActivityThread via Django MTI. All common fields live here."""
 
 from __future__ import annotations
 
 from django.db import models
 from django.utils import timezone
 
-from app.administration.models.auditable_mixin import AuditFieldsMixin
 from app.administration.models.soft_delete_mixin import SoftDeleteMixin
+from app.events.models.activity_thread import ActivityThread, ActivityThreadType
 
 
 class EventType(models.TextChoices):
-    GENERIC = "generic", "Generic"
-    SYSTEM = "system", "System"
-    ADMINISTRATION = "administration", "Administration"
+    GENERIC         = "generic",          "Generic"
+    SYSTEM          = "system",           "System"
+    ADMINISTRATION  = "administration",   "Administration"
     ASSET_MANAGEMENT = "asset_management", "Asset Management"
-    INVENTORY = "inventory", "Inventory"
-    DISPATCHING = "dispatching", "Dispatching"
-    MAINTENANCE = "maintenance", "Maintenance"
+    INVENTORY       = "inventory",        "Inventory"
+    DISPATCHING     = "dispatching",      "Dispatching"
+    MAINTENANCE     = "maintenance",      "Maintenance"
 
 
 class EventStatus(models.TextChoices):
-    PLANNED = "planned", "Planned"
+    PLANNED     = "planned",     "Planned"
     IN_PROGRESS = "in_progress", "In Progress"
-    COMPLETE = "complete", "Complete"
-    CANCELLED = "cancelled", "Cancelled"
-    FAILED = "failed", "Failed"
-    SKIPPED = "skipped", "Skipped"
-    BLOCKED = "blocked", "Blocked"
+    COMPLETE    = "complete",    "Complete"
+    CANCELLED   = "cancelled",   "Cancelled"
+    FAILED      = "failed",      "Failed"
+    SKIPPED     = "skipped",     "Skipped"
+    BLOCKED     = "blocked",     "Blocked"
 
 
 # Statuses that clear priority on transition.
@@ -39,9 +39,9 @@ PRIORITY_CLEARING_STATUSES = {
 
 
 class EventPriority(models.TextChoices):
-    LOW = "low", "Low"
-    MEDIUM = "medium", "Medium"
-    HIGH = "high", "High"
+    LOW      = "low",      "Low"
+    MEDIUM   = "medium",   "Medium"
+    HIGH     = "high",     "High"
     CRITICAL = "critical", "Critical"
 
 
@@ -78,11 +78,11 @@ class EventManager(models.Manager):
         return self.get_queryset().visible_to(user)
 
 
-class Event(AuditFieldsMixin, SoftDeleteMixin):
+class Event(ActivityThread, SoftDeleteMixin):
     """
-    Base event record. All event types share these columns.
+    An event. Subclasses ActivityThread via Django MTI — event.pk == activity_thread.pk.
+    allow_comments and allow_direct_attachments are inherited from ActivityThread directly.
     Integer PK is never exposed in URLs — hashid-encoded at the URL boundary.
-    has comments, comment attachments, and comment files.
     """
 
     domain = models.ForeignKey(
@@ -91,7 +91,7 @@ class Event(AuditFieldsMixin, SoftDeleteMixin):
         related_name="events",
     )
 
-    title = models.CharField(max_length=255)
+    title       = models.CharField(max_length=255)
     description = models.TextField(blank=True)
 
     event_type = models.CharField(
@@ -115,7 +115,7 @@ class Event(AuditFieldsMixin, SoftDeleteMixin):
     )
 
     event_start = models.DateTimeField(null=True, blank=True)
-    event_end = models.DateTimeField(null=True, blank=True)
+    event_end   = models.DateTimeField(null=True, blank=True)
 
     objects = EventManager()
 
